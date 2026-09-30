@@ -38,7 +38,6 @@ def name_documents(
         row (Tag): Row from a Marietta meeting list table.
         session (requests.Session): Session object for doing HTTP calls.
     """
-    print(muni_body)
     for url in minutes_urls.keys():
         row = minutes_urls[url]
         meeting_title = row.find(
