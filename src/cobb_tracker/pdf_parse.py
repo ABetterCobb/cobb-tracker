@@ -170,7 +170,6 @@ class PaperlessOps:
 
                     data = {
                         "created": date,
-                        #"document": open(minutes_file,'rb'),
                         "document_type": self.get_document_type(doc_type), 
                         "title": f"{body} minutes",
                         "tags": [self.get_tag(body)],
