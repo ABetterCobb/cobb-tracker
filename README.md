@@ -26,7 +26,7 @@ Once the PDFs are uploaded to Paperless-ngx, you can then search through them wi
 
 ## Requirements
 - Python 3.15
-- Paperless-ngx (for automated backups
+- A paperless-ngx server
 - Docker/Podman
 
 ## Installation
