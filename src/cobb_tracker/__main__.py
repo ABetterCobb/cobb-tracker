@@ -112,7 +112,7 @@ def main():
         "--push-to-paperless",
         action="store_true",
         help="The existing minutes that you have will be converted " +
-             "to text and pushed to a paperless"
+             "to text and pushed to a paperless instance"
     )
     parser.add_argument(
         "-a",
