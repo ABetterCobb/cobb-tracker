@@ -110,6 +110,7 @@ class PaperlessOps:
                 correspondents=f"{self.PAPERLESS_URL}/api/correspondents/"
                 doc_types=f"{self.PAPERLESS_URL}/api/document_types/"
                 file = str(minutes_file)
+                file_name = (os.path.split(Path(file))[1])
 
                 rel_doc_path = file.replace(
                     self.config.get_config("directories", "minutes_dir"), ""
@@ -157,10 +158,14 @@ class PaperlessOps:
                     response = requests.post(doc_types, headers=self.HEADERS, data=data)
 
 
-                #Post file
-                match = re.match(r"(\d{4}-\d{2}-\d{2})", (os.path.split(Path(file))[1]))
+                #Match for the YYYY-MM-DD at the start of the file name
+                match = re.match(r"(\d{4}-\d{2}-\d{2})", file_name)
 
-                date = match.group(1)
+                #If a date is unknown it will set to epoch.
+                try:
+                    date = match.group(1)
+                except AttributeError:
+                    date = "1970-01-01"
                 
                 with open(minutes_file, "rb") as f:
                     files = {
