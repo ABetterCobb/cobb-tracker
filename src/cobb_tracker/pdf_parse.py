@@ -1,7 +1,6 @@
 """
-This module handles the conversion of PDFs to
-text, as well as the operations for putting this text
-into the database
+This module handles uploading downloading PDFs in Paperless-ngx
+
 """
 import sys
 import io

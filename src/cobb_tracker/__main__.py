@@ -109,10 +109,10 @@ def main():
     )
     parser.add_argument(
         "-p",
-        "--push-to-database",
+        "--push-to-paperless",
         action="store_true",
         help="The existing minutes that you have will be converted " +
-             "to text and pushed to a database"
+             "to text and pushed to a paperless"
     )
     parser.add_argument(
         "-a",
@@ -152,13 +152,13 @@ def main():
         )
 
     if (
-        args.push_to_database is False
+        args.push_to_paperless is False
         and args.municipality is None
         and args.pull_all_cities is None
     ):
         logging.error(
             "You must specify -m/--municipality" +
-            "if -p/--push-to-database is not selected"
+            "if -p/--push-to-paperless is not selected"
         )
         sys.exit()
 
@@ -174,7 +174,7 @@ def main():
     if args.municipality is None:
         choose_muni("all", config)
 
-    if args.push_to_database:
+    if args.push_to_paperless:
         pdf_to_db = PaperlessOps(config)
         pdf_to_db.pdf_to_paperless()
 
