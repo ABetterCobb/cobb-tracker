@@ -96,7 +96,10 @@ def main():
     if os.name != "posix":
         logging.error("cobb-tracker will only work Unix-like systems")
         sys.exit()
+
     parser = argparse.ArgumentParser()
+
+
     parser.add_argument(
         "-m",
         "--municipality",
@@ -132,6 +135,10 @@ def main():
     )
 
     args = parser.parse_args()
+
+    if len(sys.argv) == 1:
+        parser.print_help()
+        sys.exit()
 
     if args.verbose:
         logging.basicConfig(
