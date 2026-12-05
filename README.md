@@ -16,21 +16,18 @@ PDFs that may or may not have searchable text.
 ## A Solution
 
 This tool allows us to take a bunch of PDF file links, feed them into a "downloader" 
-and then convert those PDFs into text that are put into an sqlite3 database. The design allows websites to be pluggable.
+and then upload these files to a [Paperless-ngx](https://docs.paperless-ngx.com/) server. The design allows websites to be pluggable.
 
 Take for example Marietta's website and Smyrna's website. They both are run on completely different
 platforms, but if we can get all of the links to all of the minutes files they have available we
 can treat them like the same site. 
 
-The PDFs are then converted into plain text with Tesseract OCR, and stored in an SQLite database. You can then search through this database with key terms that appear in the minutes text, filter for certain dates, municipalities and types of meetings.
-
-We're currently using [Datasette](https://datasette.io/) to present this information, you can see it [here](https://data.wastebit.org/)
+Once the PDFs are uploaded to Paperless-ngx, you can then search through them with key terms that appear in the minutes text, filter for certain dates, municipalities and types of meetings.
 
 ## Requirements
-- Python 3.11
-- Tesseract
-- Linux or MacOS (May work in WSL).
-- Docker
+- Python 3.15
+- Paperless-ngx (for automated backups
+- Docker/Podman
 
 ## Installation
 
@@ -50,9 +47,9 @@ options:
   -m MUNICIPALITY, --municipality MUNICIPALITY
                         The city that you want to download minutes for. This
                         includes Cobb.
-  -p, --push-to-database
+  -p, --push-to-paperless
                         The existing minutes that you have will be converted
-                        to text and pushed to a database
+                        to text and pushed to a paperless
   -a, --pull-all-cities
                         All cities will have their minutes downloaded
   -f, --force           Force rewriting of minutes files that already exist
