@@ -25,7 +25,6 @@ def get_committee_name(session: requests.Session, committee_id: int, committees:
     committee_name = next(
         (committee["name"] for committee in committees if committee["id"] == committee_id),
         "Misc")
-    print(committee_name)
     return committee_name
 
 

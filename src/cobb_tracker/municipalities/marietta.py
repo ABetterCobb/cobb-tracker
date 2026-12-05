@@ -5,7 +5,12 @@ originally made by them.
 
 Files are pulled from the "Agenda Center"
 https://www.mariettaga.gov/AgendaCenter
+
+As of Dec 5, 2026 we found that Marietta was rate limiting
+so there is a 0.2 second delay between pulling hrefs to minutes
+files and a backoff timer if a rate limit is triggered
 """ 
+import time
 import logging
 import re
 
@@ -19,9 +24,9 @@ from cobb_tracker.cobb_config import CobbConfig
 URL_BASE = "https://www.mariettaga.gov"
 URL_AGENDAS = f"{URL_BASE}/AgendaCenter"
 URL_UPDATE_AGENDAS = f"{URL_BASE}/AgendaCenter/UpdateCategoryList"
+BACKOFF_TIMER_DEFAULT=5
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0"
-
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
 RE_ALPHNUM = re.compile(r"[^a-zA-Z0-9]")
 RE_ALPHA = re.compile(r"[0-9\.\-]")
 
@@ -38,7 +43,6 @@ def name_documents(
         row (Tag): Row from a Marietta meeting list table.
         session (requests.Session): Session object for doing HTTP calls.
     """
-    print(muni_body)
     for url in minutes_urls.keys():
         row = minutes_urls[url]
         meeting_title = row.find(
@@ -117,7 +121,6 @@ def get_minutes_docs(config: CobbConfig) -> int:
             "",
             container.find("table", summary="List of Agendas").get("id"),
         )
-
         for year in year_list:
             payload = {"year": year, "catID": agenda_table_id}
             agendas = session.post(
@@ -127,11 +130,31 @@ def get_minutes_docs(config: CobbConfig) -> int:
             )
             new_doc = BeautifulSoup(agendas.text, "html.parser")
             rows = new_doc.find_all("tr", class_="catAgendaRow")
+
+
+            BACKOFF_ADD = 1
+            while len(rows) == 0:
+                logging.info(f"Rate Limited, backing off for {BACKOFF_TIMER_DEFAULT * BACKOFF_ADD} seconds")
+                time.sleep(BACKOFF_TIMER_DEFAULT * BACKOFF_ADD)
+
+                payload = {"year": year, "catID": agenda_table_id}
+                agendas = session.post(
+                    URL_UPDATE_AGENDAS,
+                    headers={"User-Agent": USER_AGENT},
+                    data=payload,
+                )
+
+                new_doc = BeautifulSoup(agendas.text, "html.parser")
+                rows = new_doc.find_all("tr", class_="catAgendaRow")
+                BACKOFF_ADD += 1
+
             for row in rows:
                 minutes = row.find("td", class_="minutes")
                 minutes_link = minutes.find("a")
+                
                 if minutes_link:
                     minutes_url = f"{URL_BASE}{minutes_link.get('href')}"
+                    time.sleep(0.2)
                     minutes_urls[minutes_url] = row
 
         total += len(minutes_urls)
@@ -152,6 +175,7 @@ def clean_name(input_string: str) -> str:
         meeting title._
 
     Returns:
+    
         str: Formatted string.
     """
     # TODO:

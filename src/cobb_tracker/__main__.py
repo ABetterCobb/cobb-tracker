@@ -15,7 +15,7 @@ from cobb_tracker.municipalities import (
     austell,
     novusagenda,
 )
-from cobb_tracker.pdf_parse import DatabaseOps
+from cobb_tracker.pdf_parse import PaperlessOps
 from cobb_tracker.cobb_config import CobbConfig
 
 
@@ -96,7 +96,10 @@ def main():
     if os.name != "posix":
         logging.error("cobb-tracker will only work Unix-like systems")
         sys.exit()
+
     parser = argparse.ArgumentParser()
+
+
     parser.add_argument(
         "-m",
         "--municipality",
@@ -106,10 +109,10 @@ def main():
     )
     parser.add_argument(
         "-p",
-        "--push-to-database",
+        "--push-to-paperless",
         action="store_true",
         help="The existing minutes that you have will be converted " +
-             "to text and pushed to a database"
+             "to text and pushed to a paperless instance"
     )
     parser.add_argument(
         "-a",
@@ -133,6 +136,10 @@ def main():
 
     args = parser.parse_args()
 
+    if len(sys.argv) == 1:
+        parser.print_help()
+        sys.exit()
+
     if args.verbose:
         logging.basicConfig(
             format="%(levelname)s: %(message)s",
@@ -145,13 +152,13 @@ def main():
         )
 
     if (
-        args.push_to_database is False
+        args.push_to_paperless is False
         and args.municipality is None
         and args.pull_all_cities is None
     ):
         logging.error(
             "You must specify -m/--municipality" +
-            "if -p/--push-to-database is not selected"
+            "if -p/--push-to-paperless is not selected"
         )
         sys.exit()
 
@@ -167,9 +174,9 @@ def main():
     if args.municipality is None:
         choose_muni("all", config)
 
-    if args.push_to_database:
-        pdf_to_db = DatabaseOps(config)
-        pdf_to_db.pdf_to_database()
+    if args.push_to_paperless:
+        pdf_to_db = PaperlessOps(config)
+        pdf_to_db.pdf_to_paperless()
 
 
 if __name__ == "__main__":
