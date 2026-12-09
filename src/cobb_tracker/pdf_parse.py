@@ -4,13 +4,11 @@ This module handles uploading downloading PDFs in Paperless-ngx
 """
 import sys
 import io
-import os
 import logging
 import re
 from pathlib import Path
 import requests
-from multiprocessing import Process
-from multiprocessing import Semaphore
+from multiprocessing import Process, Semaphore, cpu_count
 import shutil
 import math
 import time
@@ -28,7 +26,8 @@ class PaperlessOps:
             config(CobbConfig) Object that contains the user's
             configuration settings.
         """
-        self.SEMAPHORE = Semaphore(len(os.sched_getaffinity(0)))
+        from multiprocessing import cpu_count
+        self.SEMAPHORE = Semaphore(cpu_count())
         self.MINUTES_DIR = config.get_config("directories", "minutes_dir")
 
         #Paperless-ngx credentials provided by users
