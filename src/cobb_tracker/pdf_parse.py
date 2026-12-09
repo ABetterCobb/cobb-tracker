@@ -125,11 +125,11 @@ class PaperlessOps:
                 #Set correspondent to municipality
                 muni_query=f"{correspondents}?name__iexact={municipality}"
                 muni_correspondent = requests.get(muni_query, headers=self.HEADERS).json()
-
+                
+                # If the correspondent (city) doesn't not exist, create it
                 if muni_correspondent["count"] == 0:
                     data = {
-                        "name": municipality,
-                        "owner": 1
+                        "name": municipality
                     }
                     response = requests.post(correspondents, headers=self.HEADERS, data=data)
 
@@ -151,10 +151,11 @@ class PaperlessOps:
 
                 doc_type_query = f"{doc_types}?name__iexact={doc_type}"
                 document_type = requests.get(doc_type_query, headers=self.HEADERS).json()
+
+                # If the document type doesn't exist, create it.
                 if document_type["count"] == 0:
                     data = {
-                        "name": doc_type,
-                        "owner": 1
+                        "name": doc_type
                     }
                     response = requests.post(doc_types, headers=self.HEADERS, data=data)
 
