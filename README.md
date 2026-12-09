@@ -57,6 +57,15 @@ options:
 
 ```
 
+## Configuration
+The program supports multiple ways to configure the Paperless-ngx instance. The priority of configuration is:
+1. Command-line arguments (`--paperless-url`, `--paperless-token`)
+2. Environment variables (`COBB_TRACKER_PAPERLESS_URL`, `COBB_TRACKER_PAPERLESS_TOKEN`)
+3. Configuration file (`~/.config/cobb_tracker/config.ini`)
+4. Interactive prompt (if no configuration is found and the `-p` flag is used)
+
+To use a specific instance, you can provide the credentials using any of the methods above.
+
 ## Current Limitations
 This program is in early stages, there are a few things that are not yet implemented or may never be.
 
