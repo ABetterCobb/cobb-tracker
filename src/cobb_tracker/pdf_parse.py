@@ -2,18 +2,14 @@
 This module handles uploading downloading PDFs in Paperless-ngx
 
 """
-import sys
-import io
 import logging
 import re
 from pathlib import Path
 import requests
 from multiprocessing import Process, Semaphore, cpu_count
-import shutil
+import numpy as np
 import math
 import time
-
-import numpy as np
 
 from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig

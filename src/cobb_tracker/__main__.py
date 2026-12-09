@@ -3,7 +3,6 @@ Entry point for cobb-tracker
 """
 import sys
 import logging
-import os
 import argparse
 from cobb_tracker.municipalities import (
     marietta,
