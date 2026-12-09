@@ -36,8 +36,12 @@ class FileOps:
                 executor.submit(self.pull_minutes_doc, url): url
                 for url in self.file_urls
             }
-            for _ in cf.as_completed(future_to_url):
-                pass
+            for future in cf.as_completed(future_to_url):
+                file_url = future_to_url[future]
+                try:
+                    future.result()
+                except Exception as e:
+                    logging.error(f"Failed to download {file_url}: {e}")
 
     def pull_minutes_doc(self, url: str):
         url = "".join(map(str, url))

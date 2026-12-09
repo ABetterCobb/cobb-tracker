@@ -2,18 +2,15 @@
 This module handles uploading downloading PDFs in Paperless-ngx
 
 """
-import sys
-import io
 import logging
 import re
+import os
 from pathlib import Path
 import requests
 from multiprocessing import Process, Semaphore, cpu_count
-import shutil
+import numpy as np
 import math
 import time
-
-import numpy as np
 
 from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
@@ -236,4 +233,4 @@ class PaperlessOps:
                     response = requests.post(post_document, headers=self.HEADERS, files=files, data=data, timeout=60)
 
                     if not response.ok:
-                        logging.error(f"Failed to post document to Paperless-ngx: {response.status_code} {response.text} | Date: {date} | File: {minutes_file}")
+                        logging.error(f"Failed to post document {minutes_file} to Paperless-ngx: \n {response.status_code} {response.text}")
