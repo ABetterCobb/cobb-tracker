@@ -40,7 +40,7 @@ poetry install && poetry shell
 ## Usage 
 
 ```
-usage: cobb-tracker [-h] [-m MUNICIPALITY] [-p] [-a] [-f] [-v]
+usage: cobb-tracker [-h] [-m MUNICIPALITY] [-p] [--paperless-url PAPERLESS_URL] [--paperless-token PAPERLESS_TOKEN] [-a] [-f] [-v]
 
 options:
   -h, --help            show this help message and exit
@@ -50,6 +50,10 @@ options:
   -p, --push-to-paperless
                         The existing minutes that you have will be converted
                         to text and pushed to a paperless
+  --paperless-url PAPERLESS_URL
+                        Override the Paperless-ngx URL
+  --paperless-token PAPERLESS_TOKEN
+                        Override the Paperless-ngx API token
   -a, --pull-all-cities
                         All cities will have their minutes downloaded
   -f, --force           Force rewriting of minutes files that already exist
@@ -61,7 +65,7 @@ options:
 The program supports multiple ways to configure the Paperless-ngx instance. The priority of configuration is:
 1. Command-line arguments (`--paperless-url`, `--paperless-token`)
 2. Environment variables (`COBB_TRACKER_PAPERLESS_URL`, `COBB_TRACKER_PAPERLESS_TOKEN`)
-3. Configuration file (`~/.config/cobb_tracker/config.ini`)
+3. Configuration file (`~/.config/cobb_tracker/config.ini`), which also supports a `minutes_dir` option for the data directory.
 4. Interactive prompt (if no configuration is found and the `-p` flag is used)
 
 To use a specific instance, you can provide the credentials using any of the methods above.
@@ -78,6 +82,7 @@ If for a given PDF and there is no date data, no meeting data, etc, you will hav
 ## Authors
 - Sam Foster
 - Tyler Bigler
+- Jared Borgese
 
 ## License
 cobb-tracker is licensed under GPL 3.0.
