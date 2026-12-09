@@ -234,7 +234,7 @@ class PaperlessOps:
 
                     post_document=f"{self.PAPERLESS_URL}/api/documents/post_document/"
                     time.sleep(1.5)
-                    response = requests.post(post_document, headers=self.HEADERS, files=files, data=data)
+                    response = requests.post(post_document, headers=self.HEADERS, files=files, data=data, timeout=60)
 
                     if not response.ok:
                         logging.error(f"Failed to post document to Paperless-ngx: {response.status_code} {response.text} | Date: {date} | File: {minutes_file}")
