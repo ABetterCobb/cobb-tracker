@@ -46,28 +46,36 @@ class PaperlessOps:
 
     def get_document_type(self, doc_type: str):
         doc_type_url = f"{self.PAPERLESS_URL}/api/document_types/"
-        doc_type_query = f"{doc_type_url}?name__iexact={doc_type}"
-        response = requests.get(doc_type_query, headers=self.HEADERS).json()
-
-        return response["results"][0]["id"]
+        response = requests.get(doc_type_url, headers=self.HEADERS, params={"name__iexact": doc_type})
+        if not response.ok:
+            logging.error(f"Failed to fetch document type for {doc_type}: {response.status_code} {response.text}")
+            return None
+        
+        data = response.json()
+        if data.get("count", 0) > 0:
+            return data["results"][0]["id"]
+        return None
     def doc_exists(self, checksum: str):
         docs_url = f"{self.PAPERLESS_URL}/api/documents/"
-        doc_query = f"{docs_url}?checksum__iexact={checksum}"
-        response = requests.get(doc_query, headers=self.HEADERS).json()
-        
-        if response["count"] == 0:
+        response = requests.get(docs_url, headers=self.HEADERS, params={"checksum__iexact": checksum})
+        if not response.ok:
+            logging.error(f"Failed to check if document exists for checksum {checksum}: {response.status_code}")
             return False
-        else:
-            return True
+        
+        data = response.json()
+        return data.get("count", 0) > 0
 
     def get_tag(self, tag: str):
         tag_url = f"{self.PAPERLESS_URL}/api/tags/"
-        tag_query = f"{tag_url}?name__iexact={tag}"
-        response = requests.get(tag_query, headers=self.HEADERS).json()
-        
-        if response["count"] == 0:
+        response = requests.get(tag_url, headers=self.HEADERS, params={"name__iexact": tag})
+        if not response.ok:
+            logging.error(f"Failed to fetch tag for {tag}: {response.status_code}")
             return None
-        return response["results"][0]["id"]
+        
+        data = response.json()
+        if data.get("count", 0) == 0:
+            return None
+        return data["results"][0]["id"]
 
     def set_tag(self, tag: str):
         tag_url = f"{self.PAPERLESS_URL}/api/tags/"
@@ -76,6 +84,9 @@ class PaperlessOps:
             "owner": 1
         }
         response = requests.post(tag_url, headers=self.HEADERS, data=data)
+        if not response.ok:
+            logging.error(f"Failed to set tag for {tag}: {response.status_code} {response.text}")
+        return response.ok
 
 
     def pdf_to_paperless(self):
@@ -123,18 +134,41 @@ class PaperlessOps:
                 )
 
                 #Set correspondent to municipality
-                muni_query=f"{correspondents}?name__iexact={municipality}"
-                muni_correspondent = requests.get(muni_query, headers=self.HEADERS).json()
+                muni_response = requests.get(correspondents, headers=self.HEADERS, params={"name__iexact": municipality})
+                if not muni_response.ok:
+                    logging.error(f"Failed to fetch correspondent for {municipality}: {muni_response.status_code}")
+                    return
+                
+                muni_correspondent = muni_response.json()
                 
                 # If the correspondent (city) doesn't not exist, create it
-                if muni_correspondent["count"] == 0:
+                if muni_correspondent.get("count", 0) == 0:
                     data = {
                         "name": municipality
                     }
-                    response = requests.post(correspondents, headers=self.HEADERS, data=data)
-
-                muni_correspondent = requests.get(muni_query, headers=self.HEADERS).json()
-                muni_corr_id = muni_correspondent["results"][0]["id"]
+                    post_resp = requests.post(correspondents, headers=self.HEADERS, data=data)
+                    if post_resp.ok:
+                        time.sleep(0.5)
+                        muni_response = requests.get(correspondents, headers=self.HEADERS, params={"name__iexact": municipality})
+                        muni_correspondent = muni_response.json()
+                    else:
+                        logging.error(f"Failed to create correspondent for {municipality}: {post_resp.status_code}")
+                        return
+                
+                if muni_correspondent.get("count", 0) > 0:
+                    muni_corr_id = muni_correspondent["results"][0]["id"]
+                else:
+                    logging.error(f"Could not retrieve ID for correspondent {municipality}")
+                    return
+                    if response.ok:
+                        time.sleep(0.5)
+                        muni_correspondent = requests.get(correspondents, headers=self.HEADERS, params={"name__iexact": municipality}).json()
+                
+                if muni_correspondent.get("count", 0) > 0:
+                    muni_corr_id = muni_correspondent["results"][0]["id"]
+                else:
+                    logging.error(f"Could not retrieve ID for correspondent {municipality}")
+                    return
 
                 #Get Committee/Body
                 body = (
@@ -149,15 +183,31 @@ class PaperlessOps:
                 if "minutes" in os.path.split(Path(file))[1]:
                     doc_type = "Minutes"
 
-                doc_type_query = f"{doc_types}?name__iexact={doc_type}"
-                document_type = requests.get(doc_type_query, headers=self.HEADERS).json()
+                document_type_response = requests.get(doc_types, headers=self.HEADERS, params={"name__iexact": doc_type})
+                if not document_type_response.ok:
+                    logging.error(f"Failed to fetch document type for {doc_type}: {document_type_response.status_code}")
+                    return
+
+                document_type_data = document_type_response.json()
 
                 # If the document type doesn't exist, create it.
-                if document_type["count"] == 0:
+                if document_type_data.get("count", 0) == 0:
                     data = {
                         "name": doc_type
                     }
-                    response = requests.post(doc_types, headers=self.HEADERS, data=data)
+                    post_resp = requests.post(doc_types, headers=self.HEADERS, data=data)
+                    if post_resp.ok:
+                        time.sleep(0.5)
+                        document_type_data = requests.get(doc_types, headers=self.HEADERS, params={"name__iexact": doc_type}).json()
+                    else:
+                        logging.error(f"Failed to create document type for {doc_type}: {post_resp.status_code}")
+                        return
+
+                if document_type_data.get("count", 0) > 0:
+                    doc_type_id = document_type_data["results"][0]["id"]
+                else:
+                    logging.error(f"Could not retrieve ID for document type {doc_type}")
+                    return
 
 
                 #Match for the YYYY-MM-DD at the start of the file name
@@ -187,4 +237,4 @@ class PaperlessOps:
                     response = requests.post(post_document, headers=self.HEADERS, files=files, data=data)
 
                     if not response.ok:
-                        print(response.content, date, minutes_file, data)
+                        logging.error(f"Failed to post document to Paperless-ngx: {response.status_code} {response.text} | Date: {date} | File: {minutes_file}")
