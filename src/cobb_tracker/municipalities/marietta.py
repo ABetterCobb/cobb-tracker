@@ -140,19 +140,23 @@ def get_minutes_docs(config: CobbConfig) -> int:
 
             BACKOFF_ADD = 1
             while len(rows) == 0:
-                logging.info(f"Rate Limited, backing off for {BACKOFF_TIMER_DEFAULT * BACKOFF_ADD} seconds")
-                time.sleep(BACKOFF_TIMER_DEFAULT * BACKOFF_ADD)
+                if BACKOFF_ADD  > 6:
+                    logging.info(f"Unable to pull webpage, skipping the year {year} for {muni_body}")
+                    break
+                else:
+                    logging.info(f"Rate Limited, backing off for {BACKOFF_TIMER_DEFAULT * BACKOFF_ADD} seconds")
+                    time.sleep(BACKOFF_TIMER_DEFAULT * BACKOFF_ADD)
 
-                payload = {"year": year, "catID": agenda_table_id}
-                agendas = session.post(
-                    URL_UPDATE_AGENDAS,
-                    headers={"User-Agent": USER_AGENT},
-                    data=payload,
-                )
+                    payload = {"year": year, "catID": agenda_table_id}
+                    agendas = session.post(
+                        URL_UPDATE_AGENDAS,
+                        headers={"User-Agent": USER_AGENT},
+                        data=payload,
+                    )
 
-                new_doc = BeautifulSoup(agendas.text, "html.parser")
-                rows = new_doc.find_all("tr", class_="catAgendaRow")
-                BACKOFF_ADD += 1
+                    new_doc = BeautifulSoup(agendas.text, "html.parser")
+                    rows = new_doc.find_all("tr", class_="catAgendaRow")
+                    BACKOFF_ADD += 1
 
             for row in rows:
                 minutes = row.find("td", class_="minutes")
