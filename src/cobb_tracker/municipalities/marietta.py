@@ -85,10 +85,13 @@ def get_years(agenda_container: Tag) -> list[str]:
     """
     year_list = agenda_container.find("ul", class_="years")
     filtered_year_list = []
-    for entry in year_list.find_all("li"):
-        entry_string = entry.find("a").text
-        if is_year(entry_string):
-            filtered_year_list.append(entry_string)
+    if year_list:
+        for entry in year_list.find_all("li"):
+            tag = entry.find(["a", "button"])
+            if tag:
+                entry_string = tag.text
+                if is_year(entry_string):
+                    filtered_year_list.append(entry_string)
     return filtered_year_list
 
 
@@ -116,11 +119,14 @@ def get_minutes_docs(config: CobbConfig) -> int:
             " ", "_"
         )
 
-        agenda_table_id = re.sub(
-            r"[a-zA-Z]",
-            "",
-            container.find("table", summary="List of Agendas").get("id"),
-        )
+        table = container.find("table")
+        agenda_table_id = ""
+        if table:
+            agenda_table_id = re.sub(
+                r"[a-zA-Z]",
+                "",
+                table.get("id", ""),
+            )
         for year in year_list:
             payload = {"year": year, "catID": agenda_table_id}
             agendas = session.post(
