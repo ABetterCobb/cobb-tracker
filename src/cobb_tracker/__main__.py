@@ -93,10 +93,6 @@ def choose_muni(municipality: str, config: CobbConfig):
 def main():
     """Start point of the program
     """
-    if os.name != "posix":
-        logging.error("cobb-tracker will only work Unix-like systems")
-        sys.exit()
-
     parser = argparse.ArgumentParser()
 
 
