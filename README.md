@@ -33,7 +33,7 @@ Once the PDFs are uploaded to Paperless-ngx, you can then search through them wi
 
 ``` 
 git clone https://github.com/ABetterCobb/cobb-tracker.git
-cd src/cobb-tracker
+cd cobb-tracker
 poetry install && poetry shell
 ```
 
