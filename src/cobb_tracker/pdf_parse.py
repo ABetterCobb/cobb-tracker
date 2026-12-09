@@ -32,8 +32,9 @@ class PaperlessOps:
         self.MINUTES_DIR = config.get_config("directories", "minutes_dir")
 
         #Paperless-ngx credentials provided by users
-        self.PAPERLESS_URL = config.get_config("paperless-config", "paperless_url")
-        self.PAPERLESS_TOKEN = config.get_config("paperless-config", "paperless_token")
+        paperless_creds = config.get_paperless_credentials()
+        self.PAPERLESS_URL = paperless_creds["url"]
+        self.PAPERLESS_TOKEN = paperless_creds["token"]
         self.HEADERS = {'Authorization': 'token {}'.format(self.PAPERLESS_TOKEN)}
 
         self.args = config.args

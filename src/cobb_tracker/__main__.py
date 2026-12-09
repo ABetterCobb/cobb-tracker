@@ -115,6 +115,16 @@ def main():
              "to text and pushed to a paperless instance"
     )
     parser.add_argument(
+        "--paperless-url",
+        type=str,
+        help="Override the Paperless-ngx URL"
+    )
+    parser.add_argument(
+        "--paperless-token",
+        type=str,
+        help="Override the Paperless-ngx API token"
+    )
+    parser.add_argument(
         "-a",
         "--pull-all-cities",
         action="store_true",
