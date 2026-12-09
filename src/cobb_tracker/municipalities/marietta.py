@@ -21,6 +21,8 @@ from bs4 import BeautifulSoup
 from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
 
+logger = logging.getLogger(__name__)
+
 URL_BASE = "https://www.mariettaga.gov"
 URL_AGENDAS = f"{URL_BASE}/AgendaCenter"
 URL_UPDATE_AGENDAS = f"{URL_BASE}/AgendaCenter/UpdateCategoryList"
@@ -97,6 +99,8 @@ def get_years(agenda_container: Tag) -> list[str]:
 
 def get_minutes_docs(config: CobbConfig) -> int:
     session = requests.Session()
+    
+    logger.info(f"Starting Marietta minutes extraction")
 
     response = session.get(URL_AGENDAS, headers={"User-Agent": USER_AGENT})
     if not response.ok:
@@ -118,6 +122,8 @@ def get_minutes_docs(config: CobbConfig) -> int:
         muni_body= (container.find("h2", tabindex="0").text).replace(
             " ", "_"
         )
+        
+        logger.info(f"Processing body: {muni_body}")
 
         table = container.find("table")
         agenda_table_id = ""
@@ -127,6 +133,7 @@ def get_minutes_docs(config: CobbConfig) -> int:
                 "",
                 table.get("id", ""),
             )
+        logger.info(f"Found {len(year_list)} years available for {muni_body}")
         for year in year_list:
             payload = {"year": year, "catID": agenda_table_id}
             agendas = session.post(
@@ -141,10 +148,10 @@ def get_minutes_docs(config: CobbConfig) -> int:
             BACKOFF_ADD = 1
             while len(rows) == 0:
                 if BACKOFF_ADD  > 6:
-                    logging.info(f"Unable to pull webpage, skipping the year {year} for {muni_body}")
+                    logger.info(f"Unable to pull webpage for {year} in {muni_body}, skipping this year after {BACKOFF_ADD} retries")
                     break
                 else:
-                    logging.info(f"Rate Limited, backing off for {BACKOFF_TIMER_DEFAULT * BACKOFF_ADD} seconds")
+                    logger.info(f"Rate Limited for {year} in {muni_body}, backing off for {BACKOFF_TIMER_DEFAULT * BACKOFF_ADD} seconds (attempt {BACKOFF_ADD})")
                     time.sleep(BACKOFF_TIMER_DEFAULT * BACKOFF_ADD)
 
                     payload = {"year": year, "catID": agenda_table_id}
@@ -168,12 +175,23 @@ def get_minutes_docs(config: CobbConfig) -> int:
                     minutes_urls[minutes_url] = row
 
         total += len(minutes_urls)
+        logger.info(f"Found {len(minutes_urls)} documents to process for {muni_body}")
+
+        # Call name_documents to populate metadata fields in minutes_urls
         name_documents(
-            minutes_urls=minutes_urls,
             session=session,
             muni_body=muni_body,
             config=config,
+            minutes_urls=minutes_urls,
         )
+
+        doc_ops = file_ops.FileOps(
+            session=session,
+            user_agent=USER_AGENT,
+            file_urls=minutes_urls,
+            config=config,
+        )
+        doc_ops.write_minutes_doc()
     return total
 
 

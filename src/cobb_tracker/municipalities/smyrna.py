@@ -5,11 +5,14 @@
 import json
 import re
 from datetime import datetime
+import logging
 
 import requests
 
 from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
+
+logger = logging.getLogger(__name__)
 
 BASE_URL = "https://smyrnaga.primegov.com/api/v2/PublicPortal"
 MEETINGS_URL = f"{BASE_URL}/ListArchivedMeetings?year="
@@ -33,6 +36,8 @@ def get_all_events(session: requests.Session) -> dict:
     Each of these meetings will at least have an HTML Agenda, and depending on when the meeting
     took place it will also have either an Agenda or Minutes file
     """
+    logger.info("Smyrna PrimeGov: Starting minutes extraction from API")
+
     event_list = {}
 
     # The records on Smyrna's primegov site only go back to 2013
@@ -43,11 +48,15 @@ def get_all_events(session: requests.Session) -> dict:
             ).text
         )
         event_list[year] = raw_event_page
+    logger.info(f"Smyrna PrimeGov: Retrieved events for {len(event_list)} years")
+    
     return event_list
 
 
 def get_minutes_docs(config: CobbConfig) -> int:
     minutes_urls = {}
+
+    logger.info("Smyrna PrimeGov: Fetching committees list")
 
     # The clerk was having too much fun with the meeting titles
     smyrna_clean = [
@@ -67,7 +76,10 @@ def get_minutes_docs(config: CobbConfig) -> int:
         session.get(COMMITTEES_URL).content
     )
 
+    logger.info(f"Smyrna PrimeGov: Retrieved {len(committees)} committees")
+
     for year in event_data:
+        logger.info(f"Smyrna PrimeGov: Processing year {year}")
         for event in event_data[year]:
             event_date = datetime.strptime(
                 event["date"], "%b %d, %Y"
@@ -98,4 +110,7 @@ def get_minutes_docs(config: CobbConfig) -> int:
         config=config,
     )
     doc_ops.write_minutes_doc()
+    
+    logger.info(f"Smyrna PrimeGov: Saved {len(minutes_urls)} documents")
+
     return len(minutes_urls)

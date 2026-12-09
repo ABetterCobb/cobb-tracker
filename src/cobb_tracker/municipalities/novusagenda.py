@@ -31,6 +31,8 @@ import logging
 import sys
 import signal
 
+logger = logging.getLogger(__name__)
+
 from selenium.common.exceptions import ElementNotInteractableException
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -56,12 +58,16 @@ def signal_handler(signal, frame):
 
 
 def get_minutes_docs(config: CobbConfig) -> int:
+    logger.info("Kennesaw NovusAgenda: Starting minutes extraction")
+
     USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0"
     signal.signal(signal.SIGINT, signal_handler)
     docker_location = shutil.which("docker")
     if docker_location is None:
         logging.error("Docker is not in PATH or not installed")
         sys.exit()
+
+    logger.info("Kennesaw NovusAgenda: Docker available, initializing Selenium container")
 
     if sys.platform.startswith("linux"):
         try:
@@ -83,7 +89,8 @@ def get_minutes_docs(config: CobbConfig) -> int:
                 ]
             )
         except Exception as e:
-            logging.error(f"{e}")
+            logging.error(f"Failed to start Selenium container: {e}")
+            logger.info("Kennesaw NovusAgenda: Exiting due to container startup error")
             sys.exit()
 
     elif sys.platform.startswith("darwin") or sys.platform == "win32":
@@ -165,6 +172,8 @@ def get_minutes_docs(config: CobbConfig) -> int:
                 for row in browser.find_elements(By.TAG_NAME, "tr")
                 if minutes_row_reg.search(row.get_attribute("id"))
             ]
+            logger.info(f"Kennesaw NovusAgenda: Found {len(all_rows)} meeting rows on current page")
+
             for row in all_rows:
                 columns = [
                     column.text
@@ -195,6 +204,8 @@ def get_minutes_docs(config: CobbConfig) -> int:
                     minutes_urls[file_url]["muni_body"] = columns[1]
                     minutes_urls[file_url]["date"] = parse_date(columns[0])
                     minutes_urls[file_url]["file_type"] = "minutes"
+                    
+                    logger.info(f"Kennesaw NovusAgenda: Found minutes for {columns[1]} on {parse_date(columns[0])}")
 
             next_button = "//td[contains(@class, 'rgPagerCell NextPrevAndNumeric')]//div[contains(@class, 'rgWrap rgArrPart2')]/a[@href]"
             link = browser.find_element(By.XPATH, next_button)
@@ -202,6 +213,9 @@ def get_minutes_docs(config: CobbConfig) -> int:
                 link.click()
             except ElementNotInteractableException:
                 break
+    except Exception as e:
+        logger.error(f"Kennesaw NovusAgenda: Error during scraping: {e}")
+
     finally:
         browser.quit()
 
@@ -223,4 +237,6 @@ def get_minutes_docs(config: CobbConfig) -> int:
         config=config,
     )
     doc_ops.write_minutes_doc()
+    
+    logger.info(f"Kennesaw NovusAgenda: Saved {len(minutes_urls)} documents")
     return len(minutes_urls)

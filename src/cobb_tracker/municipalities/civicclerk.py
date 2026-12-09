@@ -13,6 +13,8 @@ import requests
 from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
 
+logger = logging.getLogger(__name__)
+
 
 class CivicClerk:
     def __init__(self, base_url: str, muni: str):
@@ -30,6 +32,8 @@ class CivicClerk:
         15 is contained in @odata.nextLink
 
         """
+        logger.info(f"CivicClerk ({self.MUNI}): Fetching events list")
+
         raw_event_page = json.loads(
             session.get(
                 self.EVENTS_URL, headers={"User-Agent": self.USER_AGENT}
@@ -50,9 +54,12 @@ class CivicClerk:
                 next_event_set_link = next_event_list["@odata.nextLink"]
             else:
                 break
+        logger.info(f"CivicClerk ({self.MUNI}): Retrieved {len(event_list)} events total")
         return event_list
 
     def get_minutes_docs(self, config: CobbConfig) -> int:
+        logger.info(f"CivicClerk ({self.MUNI}): Starting minutes extraction")
+
         minutes_urls = {}
         session = requests.Session()
         for event in self.get_all_events(session):
@@ -87,4 +94,5 @@ class CivicClerk:
             config=config,
         )
         doc_ops.write_minutes_doc()
+        logger.info(f"CivicClerk ({self.MUNI}): Saved {len(minutes_urls)} documents")
         return len(minutes_urls)
