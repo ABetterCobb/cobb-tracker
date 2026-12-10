@@ -13,6 +13,8 @@ from bs4 import BeautifulSoup
 from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
 
+logger = logging.getLogger(__name__)
+
 BASE = "https://acworth-ga.granicus.com"
 LISTING_URL = f"{BASE}/ViewPublisher.php?view_id=1"
 
@@ -40,6 +42,9 @@ def _absolute(href: str) -> str:
 
 def get_minutes_docs(config: CobbConfig) -> int:
     session = requests.Session()
+    
+    logger.info("Acworth Granicus: Starting minutes extraction")
+
     response = session.get(LISTING_URL, headers={"User-Agent": USER_AGENT})
     if not response.ok:
         logging.error(
@@ -50,12 +55,16 @@ def get_minutes_docs(config: CobbConfig) -> int:
     soup = BeautifulSoup(response.content, "html.parser")
     file_urls = {}
 
+    logger.info("Acworth Granicus: Found panels to process")
+
     for panel in soup.find_all("div", class_="CollapsiblePanel"):
         tab = panel.find("div", class_="CollapsiblePanelTab")
         if tab is None:
             continue
         body_name = tab.text.strip()
         muni_body = body_name.replace(" ", "_")
+        
+        logger.info(f"Acworth Granicus: Processing {muni_body}")
 
         for row in panel.find_all("tr", class_="listingRow"):
             cells = row.find_all("td", class_="listItem")
@@ -94,4 +103,6 @@ def get_minutes_docs(config: CobbConfig) -> int:
             config=config,
         )
         doc_ops.write_minutes_doc()
+        logger.info(f"Acworth Granicus: Saved {len(file_urls)} documents for {muni_body}")
+
     return len(file_urls)

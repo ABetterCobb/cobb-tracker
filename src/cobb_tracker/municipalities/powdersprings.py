@@ -23,6 +23,8 @@ from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
 from cobb_tracker.string_ops import parse_date
 
+logger = logging.getLogger(__name__)
+
 
 URL_BASE = "https://www.powderspringsga.gov/"
 LIST_OF_ARCHIVE_SECTIONS = f"{URL_BASE}Archive.aspx"
@@ -53,6 +55,9 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101
 
 def get_minutes_docs(config: CobbConfig) -> int:
     archive_groups = {}
+    
+    logger.info("Powder Springs: Starting minutes extraction from archive")
+
     response = session.get(
         LIST_OF_ARCHIVE_SECTIONS, headers={"User-Agent": USER_AGENT}
     )
@@ -70,6 +75,9 @@ def get_minutes_docs(config: CobbConfig) -> int:
                 group = label.text.replace(":", "")
                 group_id = re.sub(r"[a-zA-Z]", "", select_tag.get("id"))
                 archive_groups[group_id] = group
+    
+    logger.info(f"Powder Springs: Found {len(archive_groups)} meeting groups in archive")
+
     get_meeting_info(archive_groups)
 
     doc_ops = file_ops.FileOps(
@@ -79,11 +87,17 @@ def get_minutes_docs(config: CobbConfig) -> int:
         config=config,
     )
     doc_ops.write_minutes_doc()
+    
+    logger.info(f"Powder Springs: Downloaded {len(minutes_urls)} documents")
+
     return len(minutes_urls)
 
 
 def get_meeting_info(archive_groups: dict):
     spell = Speller("en")
+    
+    logger.info(f"Powder Springs: Starting to process {len(archive_groups)} meeting groups")
+
     for group in archive_groups.keys():
         if (
             archive_groups[group] != "Press Releases"
@@ -102,6 +116,7 @@ def get_meeting_info(archive_groups: dict):
                     archive_page_response.reason,
                     archive_page_response.status_code,
                 )
+                logger.info(f"Powder Springs: Failed to load {group}, skipping")
                 return
 
             archive_page = BeautifulSoup(
@@ -121,6 +136,8 @@ def get_meeting_info(archive_groups: dict):
             """
 
             all_meetings = archive_page.find_all("span", class_="archive")
+
+            logger.info(f"Powder Springs: Found {len(all_meetings)} meeting links for {group}")
 
             for span in all_meetings:
                 lines = [

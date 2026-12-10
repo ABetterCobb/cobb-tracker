@@ -17,6 +17,8 @@ from cobb_tracker.cobb_config import CobbConfig
 
 from bs4 import BeautifulSoup
 
+logger = logging.getLogger(__name__)
+
 URL_BASE = "https://www.austellga.gov/"
 NEW_AGENDA_PAGE = "https://austell-ga.municodemeetings.com/"
 AGENDA_PAGES = CURRENT_MINUTES = [
@@ -33,6 +35,9 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101
 
 def get_minutes_docs(config: CobbConfig) -> int:
     urls = {}
+    
+    logger.info("Austell: Starting minutes extraction from website archive")
+
     for page in AGENDA_PAGES:
         response = session.get(page, headers={"User-Agent": USER_AGENT})
 
@@ -65,6 +70,8 @@ def get_minutes_docs(config: CobbConfig) -> int:
         minutes_urls[url]["muni_body"] = "City Council"
         minutes_urls[url]["file_type"] = "minutes"
 
+    logger.info("Austell: Archive pages processed, starting municode API")
+
     # Pulls a list of all meetings
     response = session.get(NEW_AGENDA_PAGE + "api/v1/public/meeting/list.json", headers={"User-Agent": USER_AGENT})
     if not response.ok:
@@ -94,6 +101,7 @@ def get_minutes_docs(config: CobbConfig) -> int:
         config=config,
     )
 
+    logger.info(f"Austell: Downloaded {len(minutes_urls)} minutes documents")
 
 
     doc_ops.write_minutes_doc()

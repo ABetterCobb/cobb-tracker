@@ -14,6 +14,8 @@ import requests
 from cobb_tracker.cobb_config import CobbConfig
 from cobb_tracker import file_ops
 
+logger = logging.getLogger(__name__)
+
 BASE_URL = "https://acworthcityga.iqm2.com/"
 # Agenda is type 15, then you specify the ID
 BASE_FILE_URL = f"{BASE_URL}Citizens/FileOpen.aspx?"
@@ -29,6 +31,7 @@ def get_all_events(session: requests.Session) -> list:
     the link to get the next 15 is contained in @odata.nextLink
 
     """
+    logger.info("Acworth IQM2: Starting historical archive extraction")
 
     def get_event(group: dict, years: int, session: requests.Session):
         group_id = group["ID"]
@@ -71,7 +74,12 @@ def get_minutes_docs(config: CobbConfig) -> int:
     """
     minutes_urls = {}
     session = requests.Session()
+    
+    logger.info("Acworth IQM2: Processing historical events")
+    
     for event_list in get_all_events(session):
+        logger.info(f"Acworth IQM2: Processed {len(event_list)} events")
+        
         for event in event_list:
             if "Minutes" in event:
                 meeting_info = event["Meeting"]
@@ -104,4 +112,6 @@ def get_minutes_docs(config: CobbConfig) -> int:
             config=config,
         )
         doc_ops.write_minutes_doc()
+        logger.info(f"Acworth IQM2: Saved {len(minutes_urls)} documents")
+
     return len(minutes_urls)

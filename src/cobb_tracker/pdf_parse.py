@@ -4,6 +4,9 @@ This module handles uploading downloading PDFs in Paperless-ngx
 """
 import logging
 import re
+
+# Module-level logger for error handling  
+logger = logging.getLogger(__name__)
 import os
 from pathlib import Path
 import requests
