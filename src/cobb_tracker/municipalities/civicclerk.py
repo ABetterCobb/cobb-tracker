@@ -1,5 +1,8 @@
 """
-CivicPlus handles Kennesaw and Cobb County
+CivicClerk handles Cobb County, Kennesaw, and Mableton.
+
+CivicClerk is a CivicPlus product (acquired 2021); the API surface is
+the OData v4 tenant under `*.api.civicclerk.com/v1`.
 """
 import logging
 from datetime import datetime
@@ -10,8 +13,10 @@ import requests
 from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
 
+logger = logging.getLogger(__name__)
 
-class CivicPlus:
+
+class CivicClerk:
     def __init__(self, base_url: str, muni: str):
         self.BASE_URL = base_url
         self.EVENTS_URL = f"{self.BASE_URL}/Events/"
@@ -27,6 +32,8 @@ class CivicPlus:
         15 is contained in @odata.nextLink
 
         """
+        logger.info(f"CivicClerk ({self.MUNI}): Fetching events list")
+
         raw_event_page = json.loads(
             session.get(
                 self.EVENTS_URL, headers={"User-Agent": self.USER_AGENT}
@@ -47,12 +54,17 @@ class CivicPlus:
                 next_event_set_link = next_event_list["@odata.nextLink"]
             else:
                 break
+        logger.info(f"CivicClerk ({self.MUNI}): Retrieved {len(event_list)} events total")
         return event_list
 
-    def get_minutes_docs(self, config: CobbConfig):
+    def get_minutes_docs(self, config: CobbConfig) -> int:
+        logger.info(f"CivicClerk ({self.MUNI}): Starting minutes extraction")
+
         minutes_urls = {}
         session = requests.Session()
         for event in self.get_all_events(session):
+            if not event.get("publishedFiles"):
+                continue
             try:
                 event_type = event["categoryName"].lstrip().replace(" ", "_")
             except Exception as e:
@@ -71,6 +83,7 @@ class CivicPlus:
                     minutes_urls[file_url] = {}
                     minutes_urls[file_url]["municipality"] = self.MUNI
                     minutes_urls[file_url]["meeting_name"] = event_type
+                    minutes_urls[file_url]["muni_body"] = event_type
                     minutes_urls[file_url]["date"] = event_date
                     minutes_urls[file_url]["file_type"] = "minutes"
 
@@ -81,3 +94,5 @@ class CivicPlus:
             config=config,
         )
         doc_ops.write_minutes_doc()
+        logger.info(f"CivicClerk ({self.MUNI}): Saved {len(minutes_urls)} documents")
+        return len(minutes_urls)

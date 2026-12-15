@@ -3,19 +3,27 @@ Entry point for cobb-tracker
 """
 import sys
 import logging
-import os
 import argparse
 from cobb_tracker.municipalities import (
     marietta,
-    civicplus,
+    civicclerk,
     smyrna,
     acworth,
+    acworth_granicus,
     powdersprings,
     austell,
     novusagenda,
 )
-from cobb_tracker.pdf_parse import DatabaseOps
+from cobb_tracker.pdf_parse import PaperlessOps
 from cobb_tracker.cobb_config import CobbConfig
+
+
+def _warn_if_zero(label: str, count: int) -> None:
+    if count == 0:
+        logging.warning(
+            f"{label} produced 0 documents this run — "
+            "possible vendor cutover or selector breakage"
+        )
 
 
 def choose_muni(municipality: str, config: CobbConfig):
@@ -25,42 +33,68 @@ def choose_muni(municipality: str, config: CobbConfig):
     """
     muni = municipality.lower()
     if muni == "marietta" or config.args.pull_all_cities:
-        marietta.get_minutes_docs(config=config)
+        _warn_if_zero("marietta", marietta.get_minutes_docs(config=config))
 
     if muni == "cobb" or config.args.pull_all_cities:
-        cobb_civic = civicplus.CivicPlus(
+        cobb_civic = civicclerk.CivicClerk(
             base_url="https://cobbcoga.api.civicclerk.com/v1", muni="Cobb"
         )
-        cobb_civic.get_minutes_docs(config=config)
+        _warn_if_zero("cobb (CivicClerk)", cobb_civic.get_minutes_docs(config=config))
 
     if muni == "austell" or config.args.pull_all_cities:
-        austell.get_minutes_docs(config=config)
+        _warn_if_zero("austell", austell.get_minutes_docs(config=config))
 
     if muni == "acworth" or config.args.pull_all_cities:
-        acworth.get_minutes_docs(config=config)
+        _warn_if_zero(
+            "acworth (Granicus)",
+            acworth_granicus.get_minutes_docs(config=config),
+        )
+
+    if muni == "acworth-archive" or config.args.pull_all_cities:
+        _warn_if_zero(
+            "acworth (IQM2 archive)",
+            acworth.get_minutes_docs(config=config),
+        )
 
     if muni == "powdersprings" or config.args.pull_all_cities:
-        powdersprings.get_minutes_docs(config=config)
+        _warn_if_zero(
+            "powdersprings", powdersprings.get_minutes_docs(config=config)
+        )
 
     if muni == "kennesaw" or config.args.pull_all_cities:
-        kennesaw_civic = civicplus.CivicPlus(
+        kennesaw_civic = civicclerk.CivicClerk(
             base_url="https://kennesawga.api.civicclerk.com/v1",
             muni="Kennesaw"
         )
-        kennesaw_civic.get_minutes_docs(config=config)
-        novusagenda.get_minutes_docs(config=config)
+        _warn_if_zero(
+            "kennesaw (CivicClerk)",
+            kennesaw_civic.get_minutes_docs(config=config),
+        )
+        _warn_if_zero(
+            "kennesaw (NovusAgenda)",
+            novusagenda.get_minutes_docs(config=config),
+        )
+
+    if muni == "mableton" or config.args.pull_all_cities:
+        mableton_civic = civicclerk.CivicClerk(
+            base_url="https://mabletonga.api.civicclerk.com/v1",
+            muni="Mableton"
+        )
+        _warn_if_zero(
+            "mableton (CivicClerk)",
+            mableton_civic.get_minutes_docs(config=config),
+        )
 
     if muni == "smyrna" or config.args.pull_all_cities:
-        smyrna.get_minutes_docs(config=config)
+        _warn_if_zero("smyrna", smyrna.get_minutes_docs(config=config))
 
 
 def main():
     """Start point of the program
     """
-    if os.name != "posix":
-        logging.error("cobb-tracker will only work Unix-like systems")
-        sys.exit()
     parser = argparse.ArgumentParser()
+
+
     parser.add_argument(
         "-m",
         "--municipality",
@@ -70,10 +104,20 @@ def main():
     )
     parser.add_argument(
         "-p",
-        "--push-to-database",
+        "--push-to-paperless",
         action="store_true",
         help="The existing minutes that you have will be converted " +
-             "to text and pushed to a database"
+             "to text and pushed to a paperless instance"
+    )
+    parser.add_argument(
+        "--paperless-url",
+        type=str,
+        help="Override the Paperless-ngx URL"
+    )
+    parser.add_argument(
+        "--paperless-token",
+        type=str,
+        help="Override the Paperless-ngx API token"
     )
     parser.add_argument(
         "-a",
@@ -97,6 +141,10 @@ def main():
 
     args = parser.parse_args()
 
+    if len(sys.argv) == 1:
+        parser.print_help()
+        sys.exit()
+
     if args.verbose:
         logging.basicConfig(
             format="%(levelname)s: %(message)s",
@@ -109,13 +157,13 @@ def main():
         )
 
     if (
-        args.push_to_database is False
+        args.push_to_paperless is False
         and args.municipality is None
         and args.pull_all_cities is None
     ):
         logging.error(
             "You must specify -m/--municipality" +
-            "if -p/--push-to-database is not selected"
+            "if -p/--push-to-paperless is not selected"
         )
         sys.exit()
 
@@ -131,9 +179,9 @@ def main():
     if args.municipality is None:
         choose_muni("all", config)
 
-    if args.push_to_database:
-        pdf_to_db = DatabaseOps(config)
-        pdf_to_db.pdf_to_database()
+    if args.push_to_paperless:
+        pdf_to_db = PaperlessOps(config)
+        pdf_to_db.pdf_to_paperless()
 
 
 if __name__ == "__main__":

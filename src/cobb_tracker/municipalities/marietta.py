@@ -5,7 +5,12 @@ originally made by them.
 
 Files are pulled from the "Agenda Center"
 https://www.mariettaga.gov/AgendaCenter
+
+As of Dec 5, 2026 we found that Marietta was rate limiting
+so there is a 0.2 second delay between pulling hrefs to minutes
+files and a backoff timer if a rate limit is triggered
 """ 
+import time
 import logging
 import re
 
@@ -16,19 +21,21 @@ from bs4 import BeautifulSoup
 from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
 
+logger = logging.getLogger(__name__)
+
 URL_BASE = "https://www.mariettaga.gov"
 URL_AGENDAS = f"{URL_BASE}/AgendaCenter"
 URL_UPDATE_AGENDAS = f"{URL_BASE}/AgendaCenter/UpdateCategoryList"
+BACKOFF_TIMER_DEFAULT=5
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0"
-
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
 RE_ALPHNUM = re.compile(r"[^a-zA-Z0-9]")
 RE_ALPHA = re.compile(r"[0-9\.\-]")
 
 
 def name_documents(
     session: requests.Session,
-    container_name: str,
+    muni_body: str,
     config: CobbConfig,
     minutes_urls: dict,
 ) -> None:
@@ -50,6 +57,7 @@ def name_documents(
         )
         minutes_urls[url]["municipality"] = "Marietta"
         minutes_urls[url]["file_type"] = "minutes"
+        minutes_urls[url]["muni_body"] = muni_body
 
         minutes_name = url.split("/")[-1]
 
@@ -79,39 +87,53 @@ def get_years(agenda_container: Tag) -> list[str]:
     """
     year_list = agenda_container.find("ul", class_="years")
     filtered_year_list = []
-    for entry in year_list.find_all("li"):
-        entry_string = entry.find("a").text
-        if is_year(entry_string):
-            filtered_year_list.append(entry_string)
+    if year_list:
+        for entry in year_list.find_all("li"):
+            tag = entry.find(["a", "button"])
+            if tag:
+                entry_string = tag.text
+                if is_year(entry_string):
+                    filtered_year_list.append(entry_string)
     return filtered_year_list
 
 
-def get_minutes_docs(config: CobbConfig):
-    minutes_urls = {}
+def get_minutes_docs(config: CobbConfig) -> int:
     session = requests.Session()
+    
+    logger.info(f"Starting Marietta minutes extraction")
 
     response = session.get(URL_AGENDAS, headers={"User-Agent": USER_AGENT})
     if not response.ok:
         logging.error(
             f"Request failed: {response.reason} {response.status_code}"
         )
-        return
+        return 0
 
     soup = BeautifulSoup(response.content, "html.parser")
     agenda_containers = soup.find_all(
         "div", class_="listing listingCollapse noHeader"
     )
+    total = 0
     for container in agenda_containers:
+        minutes_urls = {}
         year_list = get_years(container)
-        container_name = (container.find("h2", tabindex="0").text).replace(
-            " ", "_"
-        )[1:]
-        agenda_table_id = re.sub(
-            r"[a-zA-Z]",
-            "",
-            container.find("table", summary="List of Agendas").get("id"),
-        )
 
+        # Planning Commission, City Council, BLW, etc
+        muni_body= (container.find("h2", tabindex="0").text).replace(
+            " ", "_"
+        )
+        
+        logger.info(f"Processing body: {muni_body}")
+
+        table = container.find("table")
+        agenda_table_id = ""
+        if table:
+            agenda_table_id = re.sub(
+                r"[a-zA-Z]",
+                "",
+                table.get("id", ""),
+            )
+        logger.info(f"Found {len(year_list)} years available for {muni_body}")
         for year in year_list:
             payload = {"year": year, "catID": agenda_table_id}
             agendas = session.post(
@@ -121,19 +143,56 @@ def get_minutes_docs(config: CobbConfig):
             )
             new_doc = BeautifulSoup(agendas.text, "html.parser")
             rows = new_doc.find_all("tr", class_="catAgendaRow")
+
+
+            BACKOFF_ADD = 1
+            while len(rows) == 0:
+                if BACKOFF_ADD  > 6:
+                    logger.info(f"Unable to pull webpage for {year} in {muni_body}, skipping this year after {BACKOFF_ADD} retries")
+                    break
+                else:
+                    logger.info(f"Rate Limited for {year} in {muni_body}, backing off for {BACKOFF_TIMER_DEFAULT * BACKOFF_ADD} seconds (attempt {BACKOFF_ADD})")
+                    time.sleep(BACKOFF_TIMER_DEFAULT * BACKOFF_ADD)
+
+                    payload = {"year": year, "catID": agenda_table_id}
+                    agendas = session.post(
+                        URL_UPDATE_AGENDAS,
+                        headers={"User-Agent": USER_AGENT},
+                        data=payload,
+                    )
+
+                    new_doc = BeautifulSoup(agendas.text, "html.parser")
+                    rows = new_doc.find_all("tr", class_="catAgendaRow")
+                    BACKOFF_ADD += 1
+
             for row in rows:
                 minutes = row.find("td", class_="minutes")
                 minutes_link = minutes.find("a")
+                
                 if minutes_link:
                     minutes_url = f"{URL_BASE}{minutes_link.get('href')}"
+                    time.sleep(0.2)
                     minutes_urls[minutes_url] = row
 
-    name_documents(
-        minutes_urls=minutes_urls,
-        session=session,
-        container_name=container_name,
-        config=config,
-    )
+        total += len(minutes_urls)
+        logger.info(f"Found {len(minutes_urls)} documents to process for {muni_body}")
+
+        # Call name_documents to populate metadata fields in minutes_urls
+        name_documents(
+            session=session,
+            muni_body=muni_body,
+            config=config,
+            minutes_urls=minutes_urls,
+        )
+
+        doc_ops = file_ops.FileOps(
+            session=session,
+            user_agent=USER_AGENT,
+            file_urls=minutes_urls,
+            config=config,
+        )
+        doc_ops.write_minutes_doc()
+    return total
 
 
 def clean_name(input_string: str) -> str:
@@ -144,6 +203,7 @@ def clean_name(input_string: str) -> str:
         meeting title._
 
     Returns:
+    
         str: Formatted string.
     """
     # TODO:

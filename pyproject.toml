@@ -7,17 +7,14 @@ license = "GPL-3.0-only"
 readme = "README.md"
 
 [tool.poetry.dependencies]
-python = "^3.11"
-sqlite-utils = "^3.36"
+python = "^3.12"
 requests = "^2.31.0"
 beautifulsoup4 = "^4.12.3"
-numpy = "^1.26.3"
-pillow = "^10.2.0"
-pytesseract = "^0.3.10"
-datasette = "^0.64.6"
+numpy = "^2.5.5"
 autocorrect = "^2.6.1"
 selenium = "^4.17.2"
-pymupdf = "^1.23.19"
+pymupdf = "^1.27.2.3"
+typing-extensions = ">=4.15.0"
 
 [build-system]
 requires = ["poetry-core"]

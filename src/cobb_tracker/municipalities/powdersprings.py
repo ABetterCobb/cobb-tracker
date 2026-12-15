@@ -23,8 +23,10 @@ from cobb_tracker import file_ops
 from cobb_tracker.cobb_config import CobbConfig
 from cobb_tracker.string_ops import parse_date
 
+logger = logging.getLogger(__name__)
 
-URL_BASE = "https://cityofpowdersprings.org/"
+
+URL_BASE = "https://www.powderspringsga.gov/"
 LIST_OF_ARCHIVE_SECTIONS = f"{URL_BASE}Archive.aspx"
 BASE_FILE_URL = f"{URL_BASE}ArchiveCenter/ViewFile/Item/"
 FILE_PAGE = f"{LIST_OF_ARCHIVE_SECTIONS}?ADID="
@@ -51,15 +53,18 @@ get_year = re.compile(
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0"
 
 
-def get_minutes_docs(config: CobbConfig):
+def get_minutes_docs(config: CobbConfig) -> int:
     archive_groups = {}
+    
+    logger.info("Powder Springs: Starting minutes extraction from archive")
+
     response = session.get(
         LIST_OF_ARCHIVE_SECTIONS, headers={"User-Agent": USER_AGENT}
     )
 
     if not response.ok:
         logging.error("Request failed:", response.reason, response.status_code)
-        return
+        return 0
 
     soup = BeautifulSoup(response.text, "html.parser")
     archive_details = soup.find("table", summary="Archive Details")
@@ -70,6 +75,9 @@ def get_minutes_docs(config: CobbConfig):
                 group = label.text.replace(":", "")
                 group_id = re.sub(r"[a-zA-Z]", "", select_tag.get("id"))
                 archive_groups[group_id] = group
+    
+    logger.info(f"Powder Springs: Found {len(archive_groups)} meeting groups in archive")
+
     get_meeting_info(archive_groups)
 
     doc_ops = file_ops.FileOps(
@@ -79,10 +87,17 @@ def get_minutes_docs(config: CobbConfig):
         config=config,
     )
     doc_ops.write_minutes_doc()
+    
+    logger.info(f"Powder Springs: Downloaded {len(minutes_urls)} documents")
+
+    return len(minutes_urls)
 
 
 def get_meeting_info(archive_groups: dict):
     spell = Speller("en")
+    
+    logger.info(f"Powder Springs: Starting to process {len(archive_groups)} meeting groups")
+
     for group in archive_groups.keys():
         if (
             archive_groups[group] != "Press Releases"
@@ -101,6 +116,7 @@ def get_meeting_info(archive_groups: dict):
                     archive_page_response.reason,
                     archive_page_response.status_code,
                 )
+                logger.info(f"Powder Springs: Failed to load {group}, skipping")
                 return
 
             archive_page = BeautifulSoup(
@@ -120,6 +136,8 @@ def get_meeting_info(archive_groups: dict):
             """
 
             all_meetings = archive_page.find_all("span", class_="archive")
+
+            logger.info(f"Powder Springs: Found {len(all_meetings)} meeting links for {group}")
 
             for span in all_meetings:
                 lines = [
@@ -142,6 +160,7 @@ def get_meeting_info(archive_groups: dict):
                             .replace(" ", "_")
                         )
                         minutes_urls[file_url]["municipality"] = muni
+                        minutes_urls[file_url]["muni_body"] = archive_groups[group]
                         minutes_urls[file_url]["file_type"] = "minutes"
 
                         date = get_year.search(str(name.text))

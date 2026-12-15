@@ -16,21 +16,18 @@ PDFs that may or may not have searchable text.
 ## A Solution
 
 This tool allows us to take a bunch of PDF file links, feed them into a "downloader" 
-and then convert those PDFs into text that are put into an sqlite3 database. The design allows websites to be pluggable.
+and then upload these files to a [Paperless-ngx](https://docs.paperless-ngx.com/) server. The design allows websites to be pluggable.
 
 Take for example Marietta's website and Smyrna's website. They both are run on completely different
 platforms, but if we can get all of the links to all of the minutes files they have available we
 can treat them like the same site. 
 
-The PDFs are then converted into plain text with Tesseract OCR, and stored in an SQLite database. You can then search through this database with key terms that appear in the minutes text, filter for certain dates, municipalities and types of meetings.
-
-We're currently using [Datasette](https://datasette.io/) to present this information, you can see it [here](https://data.wastebit.org/)
+Once the PDFs are uploaded to Paperless-ngx, you can then search through them with key terms that appear in the minutes text, filter for certain dates, municipalities and types of meetings.
 
 ## Requirements
-- Python 3.11
-- Tesseract
-- Linux or MacOS (May work in WSL).
-- Docker
+- Python 3.15
+- A paperless-ngx server
+- Docker/Podman
 
 ## Installation
 
@@ -43,22 +40,35 @@ poetry install && poetry shell
 ## Usage 
 
 ```
-usage: cobb-tracker [-h] [-m MUNICIPALITY] [-p] [-a] [-f] [-v]
+usage: cobb-tracker [-h] [-m MUNICIPALITY] [-p] [--paperless-url PAPERLESS_URL] [--paperless-token PAPERLESS_TOKEN] [-a] [-f] [-v]
 
 options:
   -h, --help            show this help message and exit
   -m MUNICIPALITY, --municipality MUNICIPALITY
                         The city that you want to download minutes for. This
                         includes Cobb.
-  -p, --push-to-database
+  -p, --push-to-paperless
                         The existing minutes that you have will be converted
-                        to text and pushed to a database
+                        to text and pushed to a paperless
+  --paperless-url PAPERLESS_URL
+                        Override the Paperless-ngx URL
+  --paperless-token PAPERLESS_TOKEN
+                        Override the Paperless-ngx API token
   -a, --pull-all-cities
                         All cities will have their minutes downloaded
   -f, --force           Force rewriting of minutes files that already exist
   -v, --verbose         More information will be printed
 
 ```
+
+## Configuration
+The program supports multiple ways to configure the Paperless-ngx instance. The priority of configuration is:
+1. Command-line arguments (`--paperless-url`, `--paperless-token`)
+2. Environment variables (`COBB_TRACKER_PAPERLESS_URL`, `COBB_TRACKER_PAPERLESS_TOKEN`)
+3. Configuration file (`~/.config/cobb_tracker/config.ini`), which also supports a `minutes_dir` option for the data directory.
+4. Interactive prompt (if no configuration is found and the `-p` flag is used)
+
+To use a specific instance, you can provide the credentials using any of the methods above.
 
 ## Current Limitations
 This program is in early stages, there are a few things that are not yet implemented or may never be.
@@ -72,6 +82,7 @@ If for a given PDF and there is no date data, no meeting data, etc, you will hav
 ## Authors
 - Sam Foster
 - Tyler Bigler
+- Jared Borgese
 
 ## License
 cobb-tracker is licensed under GPL 3.0.
